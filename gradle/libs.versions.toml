@@ -2,11 +2,11 @@
 # https://linkie.shedaniel.me/dependencies
 
 [versions]
-minecraft = "26.3"
-fabric-loader = "0.19.5"
-modmenu = "21.0.0"
+minecraft = "26.4"
+fabric-loader = "0.20.1"
+modmenu = "22.0.0-beta.2"
 snakeyaml = "2.5"
-fabric-loom = "1.17.21"
+fabric-loom = "1.19.7"
 
 [libraries]
 minecraft = { module = "com.mojang:minecraft", version.ref = "minecraft" }

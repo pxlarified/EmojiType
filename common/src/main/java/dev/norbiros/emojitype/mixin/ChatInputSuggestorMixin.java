@@ -7,7 +7,6 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import dev.norbiros.emojitype.EmojiType;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.commands.SharedSuggestionProvider;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,6 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -56,7 +56,7 @@ public abstract class ChatInputSuggestorMixin {
             int whitespace = getLastPattern(textUptoCursor, WHITESPACE_PATTERN);
             if (start < textUptoCursor.length() && start >= whitespace) {
                 if (textUptoCursor.charAt(start) == ':') {
-                    this.pendingSuggestions = SharedSuggestionProvider.suggest(EmojiType.getChatSuggestions(), new SuggestionsBuilder(textUptoCursor, start));
+                    this.pendingSuggestions = suggest(EmojiType.getChatSuggestions(), new SuggestionsBuilder(textUptoCursor, start));
                     this.pendingSuggestions.thenRun(() -> {
                         if (!this.pendingSuggestions.isDone()) {
                             return;
@@ -67,6 +67,16 @@ public abstract class ChatInputSuggestorMixin {
                 }
             }
         }
+    }
+
+    private static CompletableFuture<Suggestions> suggest(Iterable<String> candidates, SuggestionsBuilder builder) {
+        String remaining = builder.getRemaining().toLowerCase(Locale.ROOT);
+        for (String candidate : candidates) {
+            if (candidate.toLowerCase(Locale.ROOT).startsWith(remaining)) {
+                builder.suggest(candidate);
+            }
+        }
+        return builder.buildFuture();
     }
 
     private int getLastPattern(String input, Pattern pattern) {

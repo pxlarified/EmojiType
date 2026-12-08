@@ -3,12 +3,11 @@ package dev.norbiros.emojitype.mixin;
 import dev.norbiros.emojitype.EmojiType;
 import dev.norbiros.emojitype.emoji.EmojiCode;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.input.CharacterEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Objects;
 
@@ -30,12 +29,8 @@ public abstract class TextFieldWidgetMixin {
     private void onValueChange(String newText) {
     }
 
-    @Inject(method = "charTyped", at = @At("RETURN"))
-    private void onCharTyped(CharacterEvent input, CallbackInfoReturnable<Boolean> callbackInfo) {
-        if (!callbackInfo.getReturnValue()) {
-            return;
-        }
-
+    @Inject(method = "insertText(Ljava/lang/String;)V", at = @At("TAIL"))
+    private void onInsertText(String insertion, CallbackInfo callbackInfo) {
         String result = getValue();
         for (EmojiCode emojiCode : EmojiType.getActiveEmojiCodes()) {
             result = result.replace(emojiCode.getCodeWithColons(), emojiCode.getEmoji());
@@ -45,9 +40,8 @@ public abstract class TextFieldWidgetMixin {
             int lengthDifference = this.value.length() - result.length();
             int newCursorPosition = Math.max(Math.min(this.highlightPos - lengthDifference + 1, result.length()), 0);
             this.highlightPos = this.cursorPos = newCursorPosition;
+            this.value = result;
+            this.onValueChange(result);
         }
-
-        this.value = result;
-        this.onValueChange(result);
     }
 }
