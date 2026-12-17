@@ -1,45 +1,65 @@
-name: release
+name: Release
 
 on:
-  release:
-    types:
-      - published
+  push:
+    branches:
+      - main
+    paths:
+      - gradle.properties
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Get required Java version
-        id: gradle-properties
+      - name: Detect version change
+        id: version
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [[ "$BEFORE" == "0000000000000000000000000000000000000000" ]]; then
+            exit 0
+          fi
+
+          previous=$(git show "$BEFORE:gradle.properties" | sed -n 's/^mod_version=//p')
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
+          if [[ "$version" != "$previous" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "tag=v$version" >> "$GITHUB_OUTPUT"
+            echo "jar=fabric/build/libs/emoji-type-$version.jar" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Read Java version
+        if: steps.version.outputs.changed == 'true'
+        id: properties
         uses: christian-draeger/read-properties@1.1.1
         with:
           path: gradle.properties
-          properties: java_version mod_version
+          properties: java_version
 
       - name: Set up JDK
+        if: steps.version.outputs.changed == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: ${{ steps.gradle-properties.outputs.java_version }}
+          java-version: ${{ steps.properties.outputs.java_version }}
 
-      - name: Build artifacts
-        run: ./gradlew clean build --no-daemon
+      - name: Build Fabric jar
+        if: steps.version.outputs.changed == 'true'
+        run: ./gradlew :fabric:build --no-daemon
 
-      - name: Upload Fabric assets to GitHub, Modrinth, and CurseForge
-        uses: Kir-Antipov/mc-publish@v3.3
-        with:
-          name: ""
-          files: |
-            fabric/build/libs/!(*-@(dev|shadow|dev-shadow|sources|javadoc).jar)
-          version: ${{ steps.gradle-properties.outputs.mod_version }}-fabric
-          modrinth-id: emoji-type
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: emoji-type
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-          github-token: ${{ secrets.PUBLISH_GITHUB_TOKEN }}
-          modrinth-unfeature-mode: none
+      - name: Publish GitHub release
+        if: steps.version.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          JAR: ${{ steps.version.outputs.jar }}
+        run: |
+          test -f "$JAR"
+          gh release create "$TAG" "$JAR" --target "$GITHUB_SHA" --title "$TAG" --notes ""
