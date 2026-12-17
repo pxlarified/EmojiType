@@ -24,6 +24,10 @@ word (e.g. `:skull:`).</h4>
 
 </p>
 
+> [!WARNING]
+> I made this fork when the original [Emoji Type](https://github.com/Norbiros/emojitype) stopped getting regular updates. Now that it’s being updated again, I’m ending maintenance on this fork.
+
+
 ## Overview
 
 This mod allows you to type some emoji/symbols more easily in Minecraft.
